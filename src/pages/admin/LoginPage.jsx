@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
-import { adminSignIn, sendForgotPasswordEmail, verifyResetCodeAndSetPassword } from '../../lib/api'
+import { signInPortal, sendForgotPasswordEmail, verifyResetCodeAndSetPassword } from '../../lib/api'
 import { useAuth } from '../../contexts/AuthContext'
 import toast from 'react-hot-toast'
 import './LoginPage.css'
 
 export default function LoginPage() {
   const [mode, setMode] = useState('login') // 'login' | 'forgot' | 'verify'
-  const [email, setEmail] = useState('muhammedshafik9544@gmail.com')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
@@ -30,9 +30,13 @@ export default function LoginPage() {
     e.preventDefault()
     setLoading(true)
     try {
-      const authResult = await adminSignIn(email, password)
-      signIn(authResult?.session || authResult?.user || email)
-      toast.success('Welcome back!')
+      const authResult = await signInPortal(email, password)
+      signIn(authResult)
+      toast.success(
+        authResult.role === 'shop'
+          ? `Welcome, ${authResult.shopName || 'Shop Owner'}!`
+          : 'Welcome back!'
+      )
       navigate('/admin/shops', { replace: true })
     } catch (err) {
       toast.error(err.message || 'Invalid credentials')
@@ -103,7 +107,7 @@ export default function LoginPage() {
           <div className="login-logo-icon">📲</div>
           <h1 className="login-title">NFC<span>Tap</span></h1>
           <p className="login-subtitle">
-            {mode === 'login' && 'Admin Dashboard & NFC Card Provisioning'}
+            {mode === 'login' && 'Admin & Shop Owner Portal'}
             {mode === 'forgot' && 'Reset Your Admin Password'}
             {mode === 'verify' && 'Enter Verification Code'}
           </p>
@@ -113,12 +117,12 @@ export default function LoginPage() {
         {mode === 'login' && (
           <form onSubmit={handleLogin} className="login-form">
             <div className="form-group">
-              <label className="form-label" htmlFor="email">Admin Email</label>
+              <label className="form-label" htmlFor="email">Email Address</label>
               <input
                 id="email"
                 className="form-input"
                 type="email"
-                placeholder="muhammedshafik9544@gmail.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
@@ -334,7 +338,7 @@ export default function LoginPage() {
         )}
 
         <p className="login-hint" style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-          🔒 Protected Admin Portal • Supabase Cloud
+          🔒 Protected Portal • Admin & Shop Owner Access
         </p>
       </div>
     </div>

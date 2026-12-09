@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { getShops, createShop, assignCardToShop, getCardByCode, getCardUrl, slugify } from '../../lib/api'
-import { PLATFORMS } from '../../lib/platforms.jsx'
-import { CreditCard, PlusCircle, Link, Check, ExternalLink } from 'lucide-react'
+import { CreditCard, PlusCircle, Link, Eye, EyeOff } from 'lucide-react'
+import ImageUploader from '../common/ImageUploader'
+import PlatformLinksEditor from './PlatformLinksEditor'
 import Swal from 'sweetalert2'
 import toast from 'react-hot-toast'
 
@@ -21,9 +22,13 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
   // New Shop form fields
   const [name, setName] = useState('')
   const [tagline, setTagline] = useState('')
+  const [logo, setLogo] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [color, setColor] = useState('#6c63ff')
   const [platforms, setPlatforms] = useState([
-    { type: 'google', url: '' }
+    { type: 'google', url: '', label: '', subtitle: '', icon: '' }
   ])
 
   useEffect(() => {
@@ -46,19 +51,6 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
     })
   }, [isOpen, cardCode])
 
-  function addPlatform(type) {
-    if (platforms.some(p => p.type === type)) return
-    setPlatforms(prev => [...prev, { type, url: '' }])
-  }
-
-  function removePlatform(type) {
-    setPlatforms(prev => prev.filter(p => p.type !== type))
-  }
-
-  function updatePlatformUrl(type, url) {
-    setPlatforms(prev => prev.map(p => p.type === type ? { ...p, url } : p))
-  }
-
   async function handleAssignExisting(e) {
     e.preventDefault()
     if (!selectedShopId) {
@@ -67,6 +59,13 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
     }
 
     const shop = existingShops.find(s => s.id === selectedShopId)
+
+    const activePlatforms = platforms.filter(p => p.url.trim())
+    const unnamedCustom = activePlatforms.find(p => p.type === 'custom' && !p.label?.trim())
+    if (unnamedCustom) {
+      toast.error('Please enter a button title for your custom link (e.g. Menu Card)')
+      return
+    }
 
     if (cardInfo?.status === 'assigned') {
       const confirm = await Swal.fire({
@@ -88,7 +87,14 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
     try {
       await assignCardToShop(cardCode, selectedShopId)
       toast.success(`Card ${cardCode} assigned to ${shop?.name || 'shop'}!`)
-      if (cardInfo?.status === 'assigned') {
+      const activePlatforms = platforms.filter(p => p.url.trim())
+    const unnamedCustom = activePlatforms.find(p => p.type === 'custom' && !p.label?.trim())
+    if (unnamedCustom) {
+      toast.error('Please enter a button title for your custom link (e.g. Menu Card)')
+      return
+    }
+
+    if (cardInfo?.status === 'assigned') {
         Swal.fire({
           title: 'Card Reassigned!',
           html: `Card <b style="color:#818cf8; font-family:monospace;">${cardCode}</b> is now linked to <b>${shop?.name}</b>.`,
@@ -112,6 +118,23 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
     e.preventDefault()
     if (!name.trim()) {
       toast.error('Please enter a shop name')
+      return
+    }
+    const cleanEmail = email.trim().toLowerCase()
+    const cleanPass = password.trim()
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      toast.error('Valid shop login email is required')
+      return
+    }
+    if (cleanPass.length < 6) {
+      toast.error('Shop login password must be at least 6 characters')
+      return
+    }
+
+    const activePlatforms = platforms.filter(p => p.url.trim())
+    const unnamedCustom = activePlatforms.find(p => p.type === 'custom' && !p.label?.trim())
+    if (unnamedCustom) {
+      toast.error('Please enter a button title for your custom link (e.g. Menu Card)')
       return
     }
 
@@ -138,8 +161,11 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
         name: name.trim(),
         slug: cleanSlug,
         tagline: tagline.trim(),
+        logo: logo.trim(),
+        email: cleanEmail,
+        password: cleanPass,
         cover_color: color,
-        platforms: platforms.filter(p => p.url.trim()),
+        platforms: activePlatforms,
       }
 
       // 1. Create shop in database
@@ -149,7 +175,14 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
       await assignCardToShop(cardCode, newShop.id)
 
       toast.success(`Shop created and card ${cardCode} activated!`)
-      if (cardInfo?.status === 'assigned') {
+      const activePlatforms = platforms.filter(p => p.url.trim())
+    const unnamedCustom = activePlatforms.find(p => p.type === 'custom' && !p.label?.trim())
+    if (unnamedCustom) {
+      toast.error('Please enter a button title for your custom link (e.g. Menu Card)')
+      return
+    }
+
+    if (cardInfo?.status === 'assigned') {
         Swal.fire({
           title: 'Card Reassigned!',
           html: `Card <b style="color:#818cf8; font-family:monospace;">${cardCode}</b> has been linked to <b>${newShop.name}</b>.`,
@@ -255,6 +288,52 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
                 />
               </div>
 
+              <div style={{ gridColumn: '1/-1' }}>
+                <ImageUploader
+                  label="Shop Logo (Cloudinary)"
+                  value={logo}
+                  onChange={setLogo}
+                  folder="nfc-tap/shop-logos"
+                  buttonText="Upload Shop Logo"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Owner Login Email *</label>
+                <input
+                  className="form-input"
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="owner@shop.com"
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Owner Login Password *</label>
+                <div className="password-input-wrapper">
+                  <input
+                    className="form-input"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder="Min. 6 characters"
+                    minLength={6}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(p => !p)}
+                    className="password-toggle-btn"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+
               <div className="form-group" style={{ gridColumn: '1/-1' }}>
                 <label className="form-label">Brand Color</label>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -278,51 +357,9 @@ export default function AssignCardModal({ cardCode, isOpen, onClose, onAssigned 
                 </div>
               </div>
 
-              {/* Review Platforms */}
-              <div className="form-group" style={{ gridColumn: '1/-1' }}>
-                <label className="form-label">Review & Social Links</label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  {platforms.map(p => {
-                    const info = PLATFORMS[p.type] || { name: p.type, icon: '🔗' }
-                    return (
-                      <div key={p.type} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                        <span style={{ fontSize: '1rem', width: 24, textAlign: 'center' }}>{info.icon}</span>
-                        <input
-                          className="form-input"
-                          style={{ flex: 1, fontSize: '0.825rem' }}
-                          placeholder={`Enter ${info.name} URL...`}
-                          value={p.url}
-                          onChange={e => updatePlatformUrl(p.type, e.target.value)}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => removePlatform(p.type)}
-                          style={{ color: '#ef4444', padding: '0.4rem 0.6rem' }}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    )
-                  })}
-
-                  {/* Add Platform Pill Buttons */}
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
-                    {Object.entries(PLATFORMS)
-                      .filter(([type]) => !platforms.some(p => p.type === type))
-                      .map(([type, info]) => (
-                        <button
-                          key={type}
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          style={{ fontSize: '0.75rem', padding: '0.25rem 0.55rem' }}
-                          onClick={() => addPlatform(type)}
-                        >
-                          + {info.icon} {info.name}
-                        </button>
-                      ))}
-                  </div>
-                </div>
+              {/* Review & Custom Links */}
+              <div style={{ gridColumn: '1/-1' }}>
+                <PlatformLinksEditor platforms={platforms} onChange={setPlatforms} />
               </div>
             </div>
 

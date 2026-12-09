@@ -1,21 +1,33 @@
 import { useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { createShop, updateShop, slugify } from '../../lib/api'
-import { PLATFORMS, SWATCHES } from '../../lib/platforms.jsx'
+import { useAuth } from '../../contexts/AuthContext'
+import { SWATCHES } from '../../lib/platforms.jsx'
+import ImageUploader from '../common/ImageUploader'
+import PlatformLinksEditor from './PlatformLinksEditor'
 import toast from 'react-hot-toast'
 import './ShopModal.css'
 
-const PLATFORM_KEYS = Object.keys(PLATFORMS)
-
 export default function ShopModal({ shop, onClose, onSaved }) {
   const isEdit = !!shop
+  const { isAdmin } = useAuth()
   const [name, setName] = useState(shop?.name || '')
   const [slug, setSlug] = useState(shop?.slug || (shop ? slugify(shop.name) : ''))
-  const [customSlug, setCustomSlug] = useState(false)
+  const [customSlug] = useState(false)
   const [tagline, setTagline] = useState(shop?.tagline || '')
-  const [logo, setLogo] = useState(shop?.logo || '')
+  const [logo, setLogo] = useState(shop?.logo || shop?.logo_url || '')
   const [color, setColor] = useState(shop?.cover_color || '#6c63ff')
+  const [email, setEmail] = useState(shop?.email || '')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [platforms, setPlatforms] = useState(
-    shop?.platforms?.map(p => ({ type: p.type, url: p.url })) || []
+    shop?.platforms?.map(p => ({
+      type: p.type,
+      url: p.url || '',
+      label: p.label || '',
+      subtitle: p.subtitle || '',
+      icon: p.icon || '',
+    })) || []
   )
   const [saving, setSaving] = useState(false)
 
@@ -27,24 +39,44 @@ export default function ShopModal({ shop, onClose, onSaved }) {
     }
   }
 
-  function addPlatform(type) {
-    if (platforms.find(p => p.type === type)) {
-      toast.error(`${PLATFORMS[type]?.name} already added`); return
-    }
-    setPlatforms(prev => [...prev, { type, url: '' }])
-  }
-
-  function removePlatform(i) {
-    setPlatforms(prev => prev.filter((_, idx) => idx !== i))
-  }
-
-  function updateUrl(i, url) {
-    setPlatforms(prev => prev.map((p, idx) => idx === i ? { ...p, url } : p))
-  }
-
   async function handleSubmit(e) {
     e.preventDefault()
     if (!name.trim()) { toast.error('Shop name is required'); return }
+
+    const cleanEmail = email.trim().toLowerCase()
+    const cleanPass = password.trim()
+
+    if (!isEdit) {
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        toast.error('Valid shop login email is required')
+        return
+      }
+      if (cleanPass.length < 6) {
+        toast.error('Shop login password must be at least 6 characters')
+        return
+      }
+    } else {
+      if (cleanEmail && !cleanEmail.includes('@')) {
+        toast.error('Please enter a valid email address')
+        return
+      }
+      if (cleanPass && cleanPass.length < 6) {
+        toast.error('New password must be at least 6 characters')
+        return
+      }
+      if (cleanPass && !cleanEmail) {
+        toast.error('Please enter a login email before setting a password')
+        return
+      }
+    }
+
+    const activePlatforms = platforms.filter(p => p.url.trim())
+    const unnamedCustom = activePlatforms.find(p => p.type === 'custom' && !p.label?.trim())
+    if (unnamedCustom) {
+      toast.error('Please enter a button title for your custom link (e.g. Menu Card)')
+      return
+    }
+
     setSaving(true)
     try {
       const cleanSlug = (slug || slugify(name.trim())).trim()
@@ -54,14 +86,22 @@ export default function ShopModal({ shop, onClose, onSaved }) {
         tagline: tagline.trim(),
         logo: logo.trim(),
         cover_color: color,
-        platforms: platforms.filter(p => p.url.trim()),
+        platforms: activePlatforms,
       }
+
+      if (isAdmin) {
+        payload.email = cleanEmail || null
+      }
+      if (cleanPass) {
+        payload.password = cleanPass
+      }
+
       if (isEdit) {
         await updateShop(shop.id, payload)
         toast.success('Shop & review URL updated!')
       } else {
         await createShop(payload)
-        toast.success('Shop created!')
+        toast.success('Shop created with owner login!')
       }
       onSaved()
       onClose()
@@ -99,18 +139,81 @@ export default function ShopModal({ shop, onClose, onSaved }) {
                 </code>
               </div>
             </div>
-            <div className="form-group">
+
+            <div className="form-group" style={{ gridColumn: '1/-1' }}>
               <label className="form-label">Tagline</label>
               <input className="form-input" value={tagline}
                 onChange={e => setTagline(e.target.value)}
                 placeholder="Best Coffee in Town" />
             </div>
-            <div className="form-group">
-              <label className="form-label">Logo URL</label>
-              <input className="form-input" value={logo}
-                onChange={e => setLogo(e.target.value)}
-                placeholder="https://..." type="url" />
+
+            <div style={{ gridColumn: '1/-1' }}>
+              <ImageUploader
+                label="Shop Logo (Cloudinary)"
+                value={logo}
+                onChange={setLogo}
+                folder="nfc-tap/shop-logos"
+                buttonText="Upload Shop Logo"
+              />
             </div>
+          </div>
+
+          {/* Shop Owner Login Credentials */}
+          <div style={{
+            marginTop: '1rem',
+            padding: '0.9rem 1rem',
+            borderRadius: 'var(--radius-md)',
+            background: 'rgba(108, 99, 255, 0.06)',
+            border: '1px solid rgba(108, 99, 255, 0.22)'
+          }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent)', marginBottom: '0.65rem', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+              🔐 Shop Owner Login Access
+            </div>
+            <div className="modal-grid">
+              <div className="form-group">
+                <label className="form-label">Owner Email {!isEdit && '*'}</label>
+                <input
+                  className="form-input"
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="owner@shop.com"
+                  required={!isEdit}
+                  disabled={isEdit && !isAdmin}
+                  title={isEdit && !isAdmin ? 'Contact admin to change your login email' : undefined}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">
+                  {isEdit ? 'New Password (Optional)' : 'Owner Password *'}
+                </label>
+                <div className="password-input-wrapper">
+                  <input
+                    className="form-input"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder={isEdit ? 'Keep current password' : 'Min. 6 characters'}
+                    minLength={isEdit ? undefined : 6}
+                    required={!isEdit}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(p => !p)}
+                    className="password-toggle-btn"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+              {isEdit
+                ? 'The shop owner uses these credentials to sign in and edit only this shop and its review links.'
+                : 'The shop owner can sign in with this email & password to edit only their own shop and links.'}
+            </p>
           </div>
 
           {/* Brand Color */}
@@ -135,60 +238,8 @@ export default function ShopModal({ shop, onClose, onSaved }) {
             <div className="color-preview" style={{ background: color }} />
           </div>
 
-          {/* Platform Links */}
-          <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-            <label className="form-label">Review Platforms</label>
-
-            {platforms.length === 0 && (
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '0.5rem 0' }}>
-                No platforms added. Add at least one below.
-              </p>
-            )}
-
-            <div className="platform-list">
-              {platforms.map((p, i) => {
-                const plat = PLATFORMS[p.type] || PLATFORMS.custom
-                return (
-                  <div className="platform-row" key={i}>
-                    <span className="platform-row-icon">
-                      {plat.icon}
-                    </span>
-                    <input
-                      type="url"
-                      value={p.url}
-                      placeholder={plat.placeholder}
-                      onChange={e => updateUrl(i, e.target.value)}
-                      className="platform-url-input"
-                    />
-                    <button type="button" className="platform-remove" onClick={() => removePlatform(i)}>✕</button>
-                  </div>
-                )
-              })}
-            </div>
-
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.75rem', marginBottom: '0.5rem' }}>
-              Add platform:
-            </p>
-            <div className="platform-chips">
-              {PLATFORM_KEYS.map(key => {
-                const p = PLATFORMS[key]
-                const added = platforms.find(pl => pl.type === key)
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`platform-chip ${added ? 'chip-added' : ''}`}
-                    onClick={() => addPlatform(key)}
-                    title={added ? 'Already added' : `Add ${p.name}`}
-                  >
-                    <span className="chip-icon">{p.icon}</span>
-                    {p.name}
-                    {added && <span style={{ marginLeft: '0.2rem', opacity: 0.5 }}>✓</span>}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          {/* Platform & Custom Links */}
+          <PlatformLinksEditor platforms={platforms} onChange={setPlatforms} />
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>

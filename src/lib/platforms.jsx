@@ -96,7 +96,7 @@ export const PLATFORMS = {
   custom: {
     key: 'custom',
     name: 'Custom Link',
-    sub: 'Visit our website',
+    sub: 'Tap to open',
     color: '#6c63ff',
     gradient: 'linear-gradient(135deg, #6c63ff 0%, #4c46cc 100%)',
     placeholder: 'https://yourwebsite.com',
@@ -109,5 +109,169 @@ export const PLATFORMS = {
   },
 }
 
+export const CUSTOM_ICONS = {
+  menu: {
+    key: 'menu',
+    label: 'Menu Card',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 002-2V2"/>
+        <path d="M7 2v20"/>
+        <path d="M21 15V2v0a5 5 0 00-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+      </svg>
+    ),
+  },
+  cafe: {
+    key: 'cafe',
+    label: 'Cafe / Drinks',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fb923c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M17 8h1a4 4 0 110 8h-1"/>
+        <path d="M3 8h14v9a4 4 0 01-4 4H7a4 4 0 01-4-4Z"/>
+        <line x1="6" y1="2" x2="6" y2="4"/>
+        <line x1="10" y1="2" x2="10" y2="4"/>
+        <line x1="14" y1="2" x2="14" y2="4"/>
+      </svg>
+    ),
+  },
+  shop: {
+    key: 'shop',
+    label: 'Order / Store',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6 2 3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4Z"/>
+        <path d="M3 6h18"/>
+        <path d="M16 10a4 4 0 01-8 0"/>
+      </svg>
+    ),
+  },
+  globe: {
+    key: 'globe',
+    label: 'Website',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 2a14.5 14.5 0 000 20 14.5 14.5 0 000-20"/>
+        <path d="M2 12h20"/>
+      </svg>
+    ),
+  },
+  calendar: {
+    key: 'calendar',
+    label: 'Booking',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="4" width="18" height="18" rx="2"/>
+        <path d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
+    ),
+  },
+  map: {
+    key: 'map',
+    label: 'Location',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0116 0Z"/>
+        <circle cx="12" cy="10" r="3"/>
+      </svg>
+    ),
+  },
+  phone: {
+    key: 'phone',
+    label: 'Call Us',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92Z"/>
+      </svg>
+    ),
+  },
+  wifi: {
+    key: 'wifi',
+    label: 'Wi-Fi',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#06b6d4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M5 12.55a11 11 0 0114.08 0"/>
+        <path d="M1.42 9a16 16 0 0121.16 0"/>
+        <path d="M8.53 16.11a6 6 0 016.95 0"/>
+        <line x1="12" y1="20" x2="12.01" y2="20"/>
+      </svg>
+    ),
+  },
+  tag: {
+    key: 'tag',
+    label: 'Offers',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ec4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/>
+        <path d="M7 7h.01"/>
+      </svg>
+    ),
+  },
+  video: {
+    key: 'video',
+    label: 'Video',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f43f5e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="10"/>
+        <polygon points="10 8 16 12 10 16 10 8" fill="#f43f5e"/>
+      </svg>
+    ),
+  },
+  file: {
+    key: 'file',
+    label: 'Catalog / PDF',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#818cf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8Z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="8" y1="13" x2="16" y2="13"/>
+        <line x1="8" y1="17" x2="16" y2="17"/>
+      </svg>
+    ),
+  },
+  link: {
+    key: 'link',
+    label: 'Link',
+    icon: PLATFORMS.custom.icon,
+  },
+}
+
+export const CUSTOM_ICON_KEYS = Object.keys(CUSTOM_ICONS)
+export const PRESET_PLATFORM_KEYS = ['google', 'instagram', 'facebook', 'whatsapp', 'tripadvisor', 'zomato']
 export const PLATFORM_KEYS = Object.keys(PLATFORMS)
 export const SWATCHES = ['#6c63ff','#e91e8c','#00b4d8','#f59e0b','#22c55e','#ef4444','#ff6b35','#7c3aed','#06b6d4','#ec4899']
+
+export function isImageIconUrl(iconValue) {
+  return typeof iconValue === 'string' && /^(https?:\/\/|data:image\/)/i.test(iconValue.trim())
+}
+
+export function renderPlatformIcon(platformItem) {
+  if (!platformItem) return PLATFORMS.custom.icon
+  const iconVal = platformItem.icon?.trim()
+  if (isImageIconUrl(iconVal)) {
+    return (
+      <img
+        src={iconVal}
+        alt={platformItem.label || 'Link icon'}
+        style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 6 }}
+      />
+    )
+  }
+  if (iconVal && CUSTOM_ICONS[iconVal]) {
+    return CUSTOM_ICONS[iconVal].icon
+  }
+  return (PLATFORMS[platformItem.type] || PLATFORMS.custom).icon
+}
+
+export function getPlatformMeta(platformItem) {
+  if (!platformItem) return PLATFORMS.custom
+  const base = PLATFORMS[platformItem.type] || PLATFORMS.custom
+  const name = platformItem.label?.trim() || base.name
+  const sub = platformItem.subtitle?.trim() || (platformItem.type === 'custom' ? 'Tap to open' : base.sub)
+  return {
+    ...base,
+    name,
+    sub,
+    icon: renderPlatformIcon(platformItem),
+  }
+}

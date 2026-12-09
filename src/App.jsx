@@ -19,6 +19,12 @@ function ProtectedRoute({ children }) {
   return session ? children : <Navigate to="/admin/login" replace />
 }
 
+function AdminOnlyRoute({ children }) {
+  const { isAdmin, loading } = useAuth()
+  if (loading) return null
+  return isAdmin ? children : <Navigate to="/admin/shops" replace />
+}
+
 export default function App() {
   return (
     <Routes>
@@ -26,7 +32,8 @@ export default function App() {
       <Route path="/r/:shopId" element={<ReviewPage />} />
       <Route path="/c/:code" element={<CardRedirectPage />} />
 
-      {/* Admin Routes */}
+      {/* Portal Routes (Admin + Shop Owner) */}
+      <Route path="/login" element={<Navigate to="/admin/login" replace />} />
       <Route path="/admin/login" element={<LoginPage />} />
       <Route path="/admin" element={
         <ProtectedRoute>
@@ -36,7 +43,11 @@ export default function App() {
         <Route index element={<Navigate to="/admin/shops" replace />} />
         <Route path="shops" element={<ShopsPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
-        <Route path="qr-generator" element={<BulkQRPage />} />
+        <Route path="qr-generator" element={
+          <AdminOnlyRoute>
+            <BulkQRPage />
+          </AdminOnlyRoute>
+        } />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 

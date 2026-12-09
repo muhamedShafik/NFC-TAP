@@ -107,6 +107,179 @@ export function getShopSlug(shop) {
   return shop.slug || slugify(shop.name) || shop.id
 }
 
+// ===================== PASSWORD HASHING (SHA-256) =====================
+function sha256Hex(message) {
+  const utf8 = new TextEncoder().encode(message)
+  const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ])
+  const H = new Uint32Array([
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+  ])
+  const bitLen = utf8.length * 8
+  const paddedLen = Math.ceil((utf8.length + 9) / 64) * 64
+  const padded = new Uint8Array(paddedLen)
+  padded.set(utf8)
+  padded[utf8.length] = 0x80
+  const view = new DataView(padded.buffer)
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false)
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false)
+
+  const W = new Uint32Array(64)
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n))
+  for (let i = 0; i < paddedLen; i += 64) {
+    for (let t = 0; t < 16; t++) W[t] = view.getUint32(i + t * 4, false)
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(W[t - 15], 7) ^ rotr(W[t - 15], 18) ^ (W[t - 15] >>> 3)
+      const s1 = rotr(W[t - 2], 17) ^ rotr(W[t - 2], 19) ^ (W[t - 2] >>> 10)
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0
+    }
+    let [a, b, c, d, e, f, g, h] = H
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)
+      const ch = (e & f) ^ (~e & g)
+      const temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)
+      const maj = (a & b) ^ (a & c) ^ (b & c)
+      const temp2 = (S0 + maj) >>> 0
+      h = g; g = f; f = e; e = (d + temp1) >>> 0
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0
+    H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0
+    H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0
+  }
+  return Array.from(H).map(x => x.toString(16).padStart(8, '0')).join('')
+}
+
+function hashPassword(plainPassword) {
+  const bytes = new Uint8Array(8)
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes)
+  } else {
+    for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256)
+  }
+  const salt = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('')
+  return `sha256$${salt}$${sha256Hex(`${salt}:${plainPassword}`)}`
+}
+
+function verifyPassword(plainPassword, storedPassword) {
+  if (!storedPassword || !plainPassword) return false
+  if (storedPassword.startsWith('sha256$')) {
+    const parts = storedPassword.split('$')
+    if (parts.length !== 3) return false
+    const [, salt, expectedHash] = parts
+    return sha256Hex(`${salt}:${plainPassword}`) === expectedHash
+  }
+  // Fallback for manually seeded plaintext passwords in DB
+  return plainPassword === storedPassword
+}
+
+function stripPassword(shop) {
+  if (!shop) return shop
+  const { password: _pw, ...safeShop } = shop
+  return safeShop
+}
+
+export async function isShopAuthColumnsAvailable() {
+  if (!supabaseConfigured) return true
+  try {
+    const { error } = await supabase.from('shops').select('id, email, password').limit(1)
+    return !error
+  } catch {
+    return false
+  }
+}
+
+export async function isPlatformCustomColumnsAvailable() {
+  if (!supabaseConfigured) return true
+  try {
+    const { error } = await supabase.from('platforms').select('id, label, subtitle, icon').limit(1)
+    return !error
+  } catch {
+    return false
+  }
+}
+
+function buildPlatformRows(shopId, platforms, includeCustom = true) {
+  return (platforms || []).map((p, i) => {
+    const base = {
+      shop_id: shopId,
+      type: p.type,
+      url: p.url,
+      sort_order: i,
+    }
+    if (!includeCustom) return base
+    return {
+      ...base,
+      label: p.label?.trim() || null,
+      subtitle: p.subtitle?.trim() || null,
+      icon: p.icon?.trim() || null,
+    }
+  })
+}
+
+async function insertPlatformsToSupabase(shopId, platforms) {
+  if (!platforms || platforms.length === 0) return
+  const rows = buildPlatformRows(shopId, platforms, true)
+  const { error } = await supabase.from('platforms').insert(rows)
+  if (!error) return
+
+  const msg = (error.message || '').toLowerCase()
+  const missingCustomCol = msg.includes('label') || msg.includes('subtitle') || msg.includes('icon')
+  if (missingCustomCol) {
+    const usesCustomFields = platforms.some(p => p.label?.trim() || p.subtitle?.trim() || p.icon?.trim())
+    if (usesCustomFields) {
+      throw new Error('Database is missing custom link columns (label, subtitle, icon) on platforms table. Run the Supabase SQL migration first.')
+    }
+    const { error: fallbackErr } = await supabase.from('platforms').insert(buildPlatformRows(shopId, platforms, false))
+    if (fallbackErr) {
+      console.error('Supabase platforms insert fallback error:', fallbackErr)
+    }
+    return
+  }
+  console.error('Supabase platforms insert error:', error)
+}
+
+export async function checkShopEmailAvailable(email, excludeShopId = null) {
+  const cleanEmail = (email || '').trim().toLowerCase()
+  if (!cleanEmail) return true
+  if (cleanEmail === MASTER_EMAIL) {
+    throw new Error('This email is reserved for the Master Admin account')
+  }
+
+  if (supabaseConfigured) {
+    const { data, error } = await supabase
+      .from('shops')
+      .select('id, email')
+      .ilike('email', cleanEmail)
+    if (!error && data) {
+      const conflict = data.find(s => s.id !== excludeShopId)
+      if (conflict) {
+        throw new Error('This email is already assigned to another shop')
+      }
+      return true
+    }
+  }
+
+  const localConflict = getLocalShops().find(
+    s => s.id !== excludeShopId && s.email?.trim().toLowerCase() === cleanEmail
+  )
+  if (localConflict) {
+    throw new Error('This email is already assigned to another shop')
+  }
+  return true
+}
+
 // ===================== SHOPS =====================
 export async function getRawShops() {
   if (supabaseConfigured) {
@@ -118,12 +291,12 @@ export async function getRawShops() {
       console.error('❌ Supabase getShops failed:', error)
       throw new Error(error.message || 'Failed to load shops from database')
     }
-    return (data || []).map(s => ({
+    return (data || []).map(s => stripPassword({
       ...s,
       slug: s.slug || slugify(s.name) || s.id
     }))
   }
-  return getLocalShops().map(s => ({
+  return getLocalShops().map(s => stripPassword({
     ...s,
     slug: s.slug || slugify(s.name) || s.id
   }))
@@ -178,7 +351,7 @@ export async function getShopById(idOrSlug) {
         .maybeSingle()
 
       if (byId) {
-        return { ...byId, slug: byId.slug || slugify(byId.name) || byId.id }
+        return stripPassword({ ...byId, slug: byId.slug || slugify(byId.name) || byId.id })
       }
 
       // 2. Try finding by slug column
@@ -189,7 +362,7 @@ export async function getShopById(idOrSlug) {
         .maybeSingle()
 
       if (bySlug) {
-        return { ...bySlug, slug: bySlug.slug || slugify(bySlug.name) || bySlug.id }
+        return stripPassword({ ...bySlug, slug: bySlug.slug || slugify(bySlug.name) || bySlug.id })
       }
 
       // 3. Try finding all and matching slugified name
@@ -200,7 +373,7 @@ export async function getShopById(idOrSlug) {
       if (allShops) {
         const matched = allShops.find(s => slugify(s.name) === cleanKey || s.slug === cleanKey)
         if (matched) {
-          return { ...matched, slug: matched.slug || slugify(matched.name) || matched.id }
+          return stripPassword({ ...matched, slug: matched.slug || slugify(matched.name) || matched.id })
         }
       }
     } catch (e) {
@@ -215,63 +388,79 @@ export async function getShopById(idOrSlug) {
     slugify(s.name) === cleanKey
   )
   if (!shop) throw new Error('Shop not found')
-  return { ...shop, slug: shop.slug || slugify(shop.name) || shop.id }
+  return stripPassword({ ...shop, slug: shop.slug || slugify(shop.name) || shop.id })
 }
 
 export async function createShop(shopData) {
-  const { platforms, ...rawShop } = shopData
+  const { platforms, email, password, ...rawShop } = shopData
   const cleanSlug = rawShop.slug ? slugify(rawShop.slug) : slugify(rawShop.name)
-  const { slug, ...shopWithoutSlug } = rawShop
+  const { slug: _ignoredSlug, ...shopWithoutSlug } = rawShop
+  const cleanEmail = email ? email.trim().toLowerCase() : null
+  const cleanPass = password ? password.trim() : ''
+  const hashedPassword = cleanPass ? hashPassword(cleanPass) : null
   const newId = cleanSlug
+
+  if (cleanEmail) {
+    await checkShopEmailAvailable(cleanEmail)
+  }
+
+  const authFields = {
+    ...(cleanEmail ? { email: cleanEmail } : {}),
+    ...(hashedPassword ? { password: hashedPassword } : {}),
+  }
 
   if (supabaseConfigured) {
     let newShop = null
-    try {
-      // Try with slug column
-      const res = await supabase
-        .from('shops')
-        .insert([{ ...rawShop, slug: cleanSlug, active: true }])
-        .select()
-        .single()
-      if (!res.error && res.data) {
-        newShop = res.data
-      }
-    } catch {}
+    let lastError = null
 
-    if (!newShop) {
-      // Fallback strictly without slug column if column doesn't exist
-      const { data, error } = await supabase
-        .from('shops')
-        .insert([{ ...shopWithoutSlug, active: true }])
-        .select()
-        .single()
-      if (error) {
-        console.error('Supabase createShop error:', error)
-        throw new Error(error.message || 'Failed to create shop in database')
+    // Try with slug + auth columns
+    const res = await supabase
+      .from('shops')
+      .insert([{ ...shopWithoutSlug, ...authFields, slug: cleanSlug, active: true }])
+      .select()
+      .single()
+
+    if (!res.error && res.data) {
+      newShop = res.data
+    } else {
+      lastError = res.error
+      const msg = (res.error?.message || '').toLowerCase()
+
+      // If email/password columns are missing in DB, give clear migration error when credentials were provided
+      if ((cleanEmail || hashedPassword) && (msg.includes('email') || msg.includes('password'))) {
+        throw new Error('Database is missing the email/password columns on shops table. Run the Supabase SQL migration first.')
       }
-      newShop = data
+
+      // Fallback strictly without slug column if slug column doesn't exist
+      if (msg.includes('slug')) {
+        const { data, error } = await supabase
+          .from('shops')
+          .insert([{ ...shopWithoutSlug, ...authFields, active: true }])
+          .select()
+          .single()
+        if (error) {
+          console.error('Supabase createShop error:', error)
+          throw new Error(error.message || 'Failed to create shop in database')
+        }
+        newShop = data
+      } else {
+        console.error('Supabase createShop error:', lastError)
+        throw new Error(lastError?.message || 'Failed to create shop in database')
+      }
     }
 
     if (newShop && platforms && platforms.length > 0) {
-      const platformRows = platforms.map((p, i) => ({
-        shop_id: newShop.id,
-        type: p.type,
-        url: p.url,
-        sort_order: i,
-      }))
-      const { error: platErr } = await supabase.from('platforms').insert(platformRows)
-      if (platErr) {
-        console.error('Supabase platforms insert error:', platErr)
-      }
+      await insertPlatformsToSupabase(newShop.id, platforms)
     }
-    return { ...newShop, slug: cleanSlug }
+    return stripPassword({ ...newShop, slug: cleanSlug })
   }
 
   // Local fallback (only when Supabase credentials are not provided)
   const created = {
     id: newId,
     slug: cleanSlug,
-    ...rawShop,
+    ...shopWithoutSlug,
+    ...authFields,
     active: true,
     created_at: new Date().toISOString(),
     platforms: (platforms || []).map((p, i) => ({
@@ -279,32 +468,58 @@ export async function createShop(shopData) {
       shop_id: newId,
       type: p.type,
       url: p.url,
+      label: p.label?.trim() || null,
+      subtitle: p.subtitle?.trim() || null,
+      icon: p.icon?.trim() || null,
       sort_order: i,
     }))
   }
   const shops = getLocalShops()
   shops.unshift(created)
   saveLocalShops(shops)
-  return created
+  return stripPassword(created)
 }
 
 export async function updateShop(id, shopData) {
-  const { platforms, ...rawShop } = shopData
+  const { platforms, email, password, ...rawShop } = shopData
   const newSlug = shopData.slug ? slugify(shopData.slug) : slugify(shopData.name)
-  const { slug, ...shopWithoutSlug } = rawShop
+  const { slug: _ignoredSlug, ...shopWithoutSlug } = rawShop
+  const cleanEmail = email !== undefined ? (email ? email.trim().toLowerCase() : null) : undefined
+  const cleanPass = password ? password.trim() : ''
+
+  if (cleanEmail) {
+    await checkShopEmailAvailable(cleanEmail, id)
+  }
+
+  const authUpdates = {}
+  if (cleanEmail !== undefined) {
+    authUpdates.email = cleanEmail
+  }
+  if (cleanPass) {
+    authUpdates.password = hashPassword(cleanPass)
+  }
 
   if (supabaseConfigured) {
-    let updated = false
-    try {
-      // Attempt update with slug
-      const { error } = await supabase.from('shops').update({ ...rawShop, slug: newSlug }).eq('id', id)
-      if (!error) updated = true
-    } catch {}
+    const { error } = await supabase
+      .from('shops')
+      .update({ ...shopWithoutSlug, ...authUpdates, slug: newSlug })
+      .eq('id', id)
 
-    if (!updated) {
-      // Fallback strictly without slug
-      const { error } = await supabase.from('shops').update(shopWithoutSlug).eq('id', id)
-      if (error) {
+    if (error) {
+      const msg = (error.message || '').toLowerCase()
+      if ((cleanEmail !== undefined || cleanPass) && (msg.includes('email') || msg.includes('password'))) {
+        throw new Error('Database is missing the email/password columns on shops table. Run the Supabase SQL migration first.')
+      }
+      if (msg.includes('slug')) {
+        const { error: fallbackErr } = await supabase
+          .from('shops')
+          .update({ ...shopWithoutSlug, ...authUpdates })
+          .eq('id', id)
+        if (fallbackErr) {
+          console.error('Supabase updateShop error:', fallbackErr)
+          throw new Error(fallbackErr.message || 'Failed to update shop in database')
+        }
+      } else {
         console.error('Supabase updateShop error:', error)
         throw new Error(error.message || 'Failed to update shop in database')
       }
@@ -313,55 +528,61 @@ export async function updateShop(id, shopData) {
     if (platforms !== undefined) {
       await supabase.from('platforms').delete().eq('shop_id', id)
       if (platforms.length > 0) {
-        const platformRows = platforms.map((p, i) => ({
-          shop_id: id,
-          type: p.type,
-          url: p.url,
-          sort_order: i,
-        }))
-        const { error: platErr } = await supabase.from('platforms').insert(platformRows)
-        if (platErr) {
-          console.error('Supabase platforms update error:', platErr)
-        }
+        await insertPlatformsToSupabase(id, platforms)
       }
     }
   }
 
-  // Local fallback and synchronizer
+  // Local fallback and synchronizer (keep shop id immutable so session & card links never break)
   const shops = getLocalShops()
   const idx = shops.findIndex(s => s.id === id || s.slug === id)
   if (idx !== -1) {
     const oldShop = shops[idx]
-    const updatedId = newSlug || oldShop.id
     shops[idx] = {
       ...oldShop,
-      ...shop,
-      id: updatedId,
+      ...shopWithoutSlug,
+      ...authUpdates,
+      id: oldShop.id,
       slug: newSlug,
       platforms: platforms !== undefined ? platforms.map((p, i) => ({
         id: p.id || 'p-' + Math.random().toString(36).substring(2, 7),
-        shop_id: updatedId,
+        shop_id: oldShop.id,
         type: p.type,
         url: p.url,
+        label: p.label?.trim() || null,
+        subtitle: p.subtitle?.trim() || null,
+        icon: p.icon?.trim() || null,
         sort_order: i,
       })) : oldShop.platforms
     }
-
-    // Update any linked analytics to match new shop slug/id
-    const analytics = getLocalAnalytics()
-    let analyticsModified = false
-    analytics.forEach(a => {
-      if (a.shop_id === id) {
-        a.shop_id = updatedId
-        analyticsModified = true
-      }
-    })
-    if (analyticsModified) {
-      saveLocalAnalytics(analytics)
-    }
-
     saveLocalShops(shops)
   }
+}
+
+export async function updateShopPassword(shopId, newPassword) {
+  const cleanPass = (newPassword || '').trim()
+  if (!cleanPass || cleanPass.length < 6) {
+    throw new Error('Password must be at least 6 characters')
+  }
+  const hashedPassword = hashPassword(cleanPass)
+
+  if (supabaseConfigured) {
+    const { error } = await supabase
+      .from('shops')
+      .update({ password: hashedPassword })
+      .eq('id', shopId)
+    if (error) {
+      throw new Error(error.message || 'Failed to update password')
+    }
+  }
+
+  const shops = getLocalShops()
+  const idx = shops.findIndex(s => s.id === shopId || s.slug === shopId)
+  if (idx !== -1) {
+    shops[idx] = { ...shops[idx], password: hashedPassword }
+    saveLocalShops(shops)
+  }
+  return true
 }
 
 export async function deleteShop(id) {
@@ -473,10 +694,103 @@ export async function getAllAnalytics() {
 const MASTER_EMAIL = 'muhammedshafik9544@gmail.com'
 const MASTER_PASS = 'Shafi9037135820'
 
-export async function adminSignIn(email, password) {
+export async function signInPortal(email, password) {
   const cleanEmail = (email || '').trim().toLowerCase()
   const cleanPass = (password || '').trim()
 
+  if (!cleanEmail || !cleanPass) {
+    throw new Error('Email and password are required')
+  }
+
+  // 1. Check Master Admin credentials first
+  if (cleanEmail === MASTER_EMAIL && cleanPass === MASTER_PASS) {
+    const adminSession = {
+      role: 'admin',
+      shopId: null,
+      shopName: null,
+      user: { email: cleanEmail, id: 'admin', role: 'admin' }
+    }
+    localStorage.setItem('nfc_auth_session', JSON.stringify(adminSession))
+    localStorage.setItem('nfc_admin_session', cleanEmail)
+    return adminSession
+  }
+
+  // 2. Check Shop Owner credentials in Supabase shops table
+  if (supabaseConfigured) {
+    try {
+      const { data: shopMatches, error } = await supabase
+        .from('shops')
+        .select('id, name, email, password')
+        .ilike('email', cleanEmail)
+
+      if (error) {
+        console.error('Supabase shop login lookup error:', error)
+        const msg = (error.message || '').toLowerCase()
+        if (msg.includes('email') || msg.includes('password')) {
+          throw new Error('Database is missing email/password columns on shops table. Ask Admin to run the Supabase SQL migration.')
+        }
+      } else if (shopMatches && shopMatches.length > 0) {
+        const matchedShop = shopMatches.find(s => verifyPassword(cleanPass, s.password))
+        if (matchedShop) {
+          const shopSession = {
+            role: 'shop',
+            shopId: matchedShop.id,
+            shopName: matchedShop.name,
+            user: {
+              email: cleanEmail,
+              id: matchedShop.id,
+              role: 'shop',
+              shopId: matchedShop.id,
+              shopName: matchedShop.name
+            }
+          }
+          localStorage.setItem('nfc_auth_session', JSON.stringify(shopSession))
+          localStorage.removeItem('nfc_admin_session')
+          return shopSession
+        }
+        // Email matched a shop in Supabase, but password did not match
+        const hasAnyPassword = shopMatches.some(s => Boolean(s.password))
+        if (!hasAnyPassword) {
+          throw new Error('No password is set for this shop yet. Ask Admin to set one.')
+        }
+        throw new Error('Invalid email or password')
+      }
+    } catch (err) {
+      if (
+        err?.message?.includes('Database is missing') ||
+        err?.message?.includes('No password is set') ||
+        err?.message === 'Invalid email or password'
+      ) {
+        throw err
+      }
+      console.warn('Supabase shop login fallback:', err)
+    }
+  }
+
+  // 3. Check Shop Owner credentials in LocalStorage fallback
+  const localShops = getLocalShops()
+  const localShop = localShops.find(
+    s => s.email?.trim().toLowerCase() === cleanEmail && verifyPassword(cleanPass, s.password)
+  )
+  if (localShop) {
+    const shopSession = {
+      role: 'shop',
+      shopId: localShop.id,
+      shopName: localShop.name,
+      user: {
+        email: cleanEmail,
+        id: localShop.id,
+        role: 'shop',
+        shopId: localShop.id,
+        shopName: localShop.name
+      }
+    }
+    localStorage.setItem('nfc_auth_session', JSON.stringify(shopSession))
+    localStorage.removeItem('nfc_admin_session')
+    return shopSession
+  }
+
+  // 4. Check Supabase Auth for admin users
   if (supabaseConfigured) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -484,29 +798,31 @@ export async function adminSignIn(email, password) {
         password: cleanPass
       })
       if (!error && data?.session) {
+        const adminSession = {
+          ...data.session,
+          role: 'admin',
+          shopId: null,
+          shopName: null,
+          user: { ...data.session.user, role: 'admin' }
+        }
+        localStorage.setItem('nfc_auth_session', JSON.stringify(adminSession))
         localStorage.setItem('nfc_admin_session', cleanEmail)
-        return data
+        return adminSession
       }
-      if (error && !error.message?.toLowerCase().includes('confirm') && cleanEmail !== MASTER_EMAIL) {
-        throw new Error(error.message || 'Invalid login credentials')
-      }
-    } catch (err) {
-      if (cleanEmail !== MASTER_EMAIL || cleanPass !== MASTER_PASS) {
-        throw err
-      }
+    } catch {
+      // Invalid credentials
     }
-  }
-
-  // Verify master admin credentials
-  if (cleanEmail === MASTER_EMAIL && cleanPass === MASTER_PASS) {
-    localStorage.setItem('nfc_admin_session', cleanEmail)
-    return { user: { email: cleanEmail, id: 'admin' } }
   }
 
   throw new Error('Invalid email or password')
 }
 
+export async function adminSignIn(email, password) {
+  return signInPortal(email, password)
+}
+
 export async function adminSignOut() {
+  localStorage.removeItem('nfc_auth_session')
   localStorage.removeItem('nfc_admin_session')
   localStorage.removeItem('nfc_demo_session')
   if (supabaseConfigured) {
@@ -517,14 +833,20 @@ export async function adminSignOut() {
 }
 
 export async function getSession() {
+  const savedAuth = localStorage.getItem('nfc_auth_session')
+  if (savedAuth) {
+    try {
+      return JSON.parse(savedAuth)
+    } catch {}
+  }
   const savedAdmin = localStorage.getItem('nfc_admin_session')
   if (savedAdmin) {
-    return { user: { email: savedAdmin, id: 'admin' } }
+    return { role: 'admin', shopId: null, user: { email: savedAdmin, id: 'admin', role: 'admin' } }
   }
   if (supabaseConfigured) {
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      return session
+      return session ? { ...session, role: 'admin', shopId: null } : null
     } catch {
       return null
     }

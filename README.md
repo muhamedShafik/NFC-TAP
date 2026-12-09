@@ -62,6 +62,11 @@ Edit [.env.local](file:///c:/Users/ASUS/Desktop/NFC-TAP/.env.local):
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+
+# Optional Cloudinary unsigned image upload config (can also be configured in Admin -> Settings)
+VITE_CLOUDINARY_CLOUD_NAME=your_cloud_name
+VITE_CLOUDINARY_UPLOAD_PRESET=your_unsigned_preset
+VITE_CLOUDINARY_FOLDER=nfc-tap
 ```
 
 ### 2. Run Database SQL Schema
@@ -72,9 +77,12 @@ In your **Supabase Dashboard > SQL Editor**, paste and run:
 create table if not exists shops (
   id uuid default gen_random_uuid() primary key,
   name text not null,
+  slug text,
   tagline text,
   logo text,
   cover_color text default '#6c63ff',
+  email text unique,
+  password text,
   active boolean default true,
   created_at timestamptz default now()
 );
@@ -85,6 +93,9 @@ create table if not exists platforms (
   shop_id uuid references shops(id) on delete cascade,
   type text not null,
   url text not null,
+  label text,
+  subtitle text,
+  icon text,
   sort_order int default 0
 );
 

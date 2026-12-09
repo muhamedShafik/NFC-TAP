@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { getShopById, trackTap, trackClick } from '../../lib/api'
-import { PLATFORMS } from '../../lib/platforms.jsx'
+import { getPlatformMeta } from '../../lib/platforms.jsx'
 import './ReviewPage.css'
 
 function hexToRgba(hex, alpha) {
@@ -86,7 +86,10 @@ function ReviewContent({ shop }) {
             </div>
             <div
               className="review-logo-ring"
-              style={{ background: `linear-gradient(var(--bg-primary), var(--bg-primary)) padding-box, linear-gradient(135deg, ${color}, ${color}88) border-box` }}
+              style={{
+                background: `linear-gradient(#0a0a0f, #0a0a0f) padding-box, linear-gradient(135deg, ${color}, ${color}88) border-box`,
+                boxShadow: `0 0 18px ${hexToRgba(color, 0.5)}, 0 0 40px ${hexToRgba(color, 0.24)}`
+              }}
             />
           </div>
 
@@ -109,7 +112,8 @@ function ReviewContent({ shop }) {
               No review platforms configured yet.
             </div>
           ) : platforms.map((p, i) => {
-            const plat = PLATFORMS[p.type] || PLATFORMS.custom
+            const plat = getPlatformMeta(p)
+            const trackName = p.label?.trim() || p.type
             return (
               <a
                 key={p.id || i}
@@ -118,7 +122,7 @@ function ReviewContent({ shop }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ '--delay': `${0.3 + i * 0.08}s`, '--btn-grad': plat.gradient }}
-                onClick={e => handlePlatformClick(e, p.type, p.url)}
+                onClick={e => handlePlatformClick(e, trackName, p.url)}
               >
                 <div className="platform-btn-icon-wrap">
                   <span className="platform-btn-icon">{plat.icon}</span>

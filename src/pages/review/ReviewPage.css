@@ -76,6 +76,8 @@
   margin-bottom: 1.25rem;
 }
 .review-logo {
+  position: relative;
+  z-index: 2;
   width: 96px; height: 96px;
   border-radius: 26px;
   border: 2px solid rgba(255,255,255,0.12);
@@ -90,13 +92,15 @@
 .review-logo-ring {
   position: absolute;
   inset: -6px;
+  z-index: 1;
   border-radius: 32px;
   border: 2px solid transparent;
-  animation: ringPulse 3s ease-in-out infinite;
+  pointer-events: none;
+  animation: ringPulse 2.4s ease-in-out infinite;
 }
 @keyframes ringPulse {
-  0%,100%{opacity:0.5}
-  50%{opacity:1}
+  0%,100%{opacity:0.35;transform:scale(0.985)}
+  50%{opacity:1;transform:scale(1.015)}
 }
 
 .review-shop-name {
@@ -200,8 +204,9 @@
   flex-shrink: 0;
   position: relative; z-index: 1;
 }
-.platform-btn-icon { width: 26px; height: 26px; display: flex; align-items: center; }
-.platform-btn-icon svg { width: 26px; height: 26px; }
+.platform-btn-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 6px; }
+.platform-btn-icon svg,
+.platform-btn-icon img { width: 26px; height: 26px; object-fit: cover; }
 
 .platform-btn-text {
   flex: 1;

@@ -8,11 +8,17 @@ import { Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 import './AdminLayout.css'
 
-const NAV = [
+const ADMIN_NAV = [
   { to: '/admin/shops',        icon: '🏪', label: 'Shops' },
   { to: '/admin/qr-generator', icon: '🔳', label: 'QR & Cards' },
   { to: '/admin/analytics',    icon: '📊', label: 'Analytics' },
   { to: '/admin/settings',     icon: '⚙️', label: 'Settings' },
+]
+
+const SHOP_NAV = [
+  { to: '/admin/shops',        icon: '🏪', label: 'My Shop' },
+  { to: '/admin/analytics',    icon: '📊', label: 'Analytics' },
+  { to: '/admin/settings',     icon: '⚙️', label: 'Account' },
 ]
 
 export default function AdminLayout() {
@@ -20,7 +26,9 @@ export default function AdminLayout() {
   const [scanModalOpen, setScanModalOpen] = useState(false)
   const [assignModal, setAssignModal] = useState({ open: false, code: '' })
   const navigate = useNavigate()
-  const { demoSignOut } = useAuth()
+  const { demoSignOut, isAdmin, isShopUser, session, shopName } = useAuth()
+
+  const navItems = isAdmin ? ADMIN_NAV : SHOP_NAV
 
   async function handleLogout() {
     demoSignOut?.()
@@ -48,31 +56,35 @@ export default function AdminLayout() {
           <span className="logo-text">NFC<span>Tap</span></span>
         </div>
 
-        {/* Quick Scan Action */}
-        <div style={{ padding: '0 0.85rem 1rem 0.85rem' }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setScanModalOpen(true)}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem',
-              fontSize: '0.85rem',
-              padding: '0.65rem 0.75rem',
-              borderRadius: 'var(--radius-sm)',
-              boxShadow: '0 0 16px rgba(99,102,241,0.35)'
-            }}
-          >
-            <Camera size={16} /> Scan Card to Assign
-          </button>
-        </div>
+        {/* Quick Scan Action (Admin only) */}
+        {isAdmin && (
+          <div style={{ padding: '0 0.85rem 1rem 0.85rem' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setScanModalOpen(true)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.45rem',
+                fontSize: '0.85rem',
+                padding: '0.65rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                boxShadow: '0 0 16px rgba(99,102,241,0.35)'
+              }}
+            >
+              <Camera size={16} /> Scan Card to Assign
+            </button>
+          </div>
+        )}
 
         <nav className="sidebar-nav">
-          <span className="nav-section-label">Main Navigation</span>
-          {NAV.map(item => (
+          <span className="nav-section-label">
+            {isShopUser ? (shopName || 'Shop Portal') : 'Main Navigation'}
+          </span>
+          {navItems.map(item => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -86,6 +98,22 @@ export default function AdminLayout() {
         </nav>
 
         <div className="sidebar-footer">
+          <div style={{
+            padding: '0.55rem 0.75rem',
+            marginBottom: '0.5rem',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--bg-glass)',
+            border: '1px solid var(--border)',
+            fontSize: '0.73rem'
+          }}>
+            <div style={{ fontWeight: 700, color: isAdmin ? 'var(--accent)' : '#10b981', marginBottom: '0.15rem' }}>
+              {isAdmin ? '🛡️ Master Admin' : '🏪 Shop Owner'}
+            </div>
+            <div style={{ color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {session?.user?.email}
+            </div>
+          </div>
+
           <button className="nav-item" onClick={handleLogout} style={{ width: '100%' }}>
             <span className="nav-icon">🚪</span>
             Sign Out
@@ -107,14 +135,16 @@ export default function AdminLayout() {
           </button>
           <span className="topbar-logo">NFC<span>Tap</span></span>
 
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => setScanModalOpen(true)}
-            style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem' }}
-          >
-            <Camera size={14} /> Scan
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setScanModalOpen(true)}
+              style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem' }}
+            >
+              <Camera size={14} /> Scan
+            </button>
+          )}
         </header>
 
         <div className="page-content">
@@ -122,8 +152,8 @@ export default function AdminLayout() {
         </div>
       </div>
 
-      {/* Universal Scanner Modal */}
-      {scanModalOpen && (
+      {/* Universal Scanner Modal (Admin only) */}
+      {isAdmin && scanModalOpen && (
         <ScanCardModal
           isOpen={scanModalOpen}
           onClose={() => setScanModalOpen(false)}
@@ -131,14 +161,13 @@ export default function AdminLayout() {
         />
       )}
 
-      {/* Universal Assign Modal */}
-      {assignModal.open && (
+      {/* Universal Assign Modal (Admin only) */}
+      {isAdmin && assignModal.open && (
         <AssignCardModal
           cardCode={assignModal.code}
           isOpen={assignModal.open}
           onClose={() => setAssignModal({ open: false, code: '' })}
           onAssigned={() => {
-            // Trigger refresh if currently on shops or qr page
             navigate(0)
           }}
         />

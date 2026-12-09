@@ -1,20 +1,22 @@
-import { useState, useEffect } from 'react'
-import { getShops, getShopAnalytics } from '../../lib/api'
+import { useState, useEffect, useCallback } from 'react'
+import { getShops, getShopById, getShopAnalytics } from '../../lib/api'
+import { useAuth } from '../../contexts/AuthContext'
 import { PLATFORMS } from '../../lib/platforms.jsx'
 import toast from 'react-hot-toast'
 import './AnalyticsPage.css'
 
 export default function AnalyticsPage() {
+  const { isShopUser, shopId } = useAuth()
   const [shops, setShops] = useState([])
   const [analytics, setAnalytics] = useState({})
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { load() }, [])
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await getShops()
+      const data = isShopUser && shopId
+        ? [await getShopById(shopId)]
+        : await getShops()
       setShops(data)
       const a = {}
       await Promise.all(data.map(async s => {
@@ -23,7 +25,9 @@ export default function AnalyticsPage() {
       setAnalytics(a)
     } catch { toast.error('Failed to load analytics') }
     finally { setLoading(false) }
-  }
+  }, [isShopUser, shopId])
+
+  useEffect(() => { load() }, [load])
 
   const totalTaps = Object.values(analytics).reduce((s, a) => s + (a.taps || 0), 0)
   const totalClicks = Object.values(analytics).reduce((s, a) =>
@@ -41,7 +45,7 @@ export default function AnalyticsPage() {
       <div className="page-header">
         <div className="page-header-left">
           <h1>Analytics</h1>
-          <p>Track taps and platform clicks across all shops</p>
+          <p>{isShopUser ? 'Track taps and platform clicks for your shop' : 'Track taps and platform clicks across all shops'}</p>
         </div>
         <button className="btn btn-ghost btn-sm" onClick={load}>↺ Refresh</button>
       </div>
@@ -49,7 +53,7 @@ export default function AnalyticsPage() {
       {/* Global Stats */}
       <div className="stats-grid">
         {[
-          { icon: '🏪', label: 'Shops', value: shops.length },
+          { icon: isShopUser ? '🔗' : '🏪', label: isShopUser ? 'Active Links' : 'Shops', value: isShopUser ? (shops[0]?.platforms?.length || 0) : shops.length },
           { icon: '👆', label: 'Total Taps', value: totalTaps },
           { icon: '🔗', label: 'Total Clicks', value: totalClicks },
           { icon: '📈', label: 'Conversion', value: `${convRate}%` },
@@ -104,7 +108,7 @@ export default function AnalyticsPage() {
                 {platformEntries.length > 0 ? (
                   <div className="platform-bars">
                     {platformEntries.map(([type, count]) => {
-                      const p = PLATFORMS[type] || PLATFORMS.custom
+                      const p = PLATFORMS[type] || { ...PLATFORMS.custom, name: type }
                       const pct = (count / maxClicks * 100).toFixed(0)
                       return (
                         <div className="platform-bar-row" key={type}>

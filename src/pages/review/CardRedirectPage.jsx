@@ -11,7 +11,7 @@ export default function CardRedirectPage() {
   const [card, setCard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
-  const { session } = useAuth()
+  const { isAdmin } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -125,7 +125,7 @@ export default function CardRedirectPage() {
           This pre-printed physical NFC / QR standee has not been linked to a business profile yet.
         </p>
 
-        {session ? (
+        {isAdmin ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <button
               onClick={() => navigate(`/admin/qr-generator?assign=${code}`)}
